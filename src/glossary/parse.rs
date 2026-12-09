@@ -95,6 +95,7 @@ fn truncate_at(definition: &str, split_pattern: Option<&str>) -> Option<String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::glossary::term::Term;
 
     #[test]
     fn parses_basic_definition_list() {
@@ -126,7 +127,10 @@ XPT
 
     #[test]
     fn parses_empty_content_to_no_terms() {
-        assert!(parse_definition_lists("# Just a heading\n\nBody text.", None).is_empty());
+        assert_eq!(
+            parse_definition_lists("# Just a heading\n\nBody text.", None),
+            [] as [Term; 0]
+        );
     }
 
     #[test]

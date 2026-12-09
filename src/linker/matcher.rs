@@ -4,11 +4,29 @@ use regex::{Regex, RegexBuilder};
 
 use crate::glossary::Term;
 
+/// A glossary term paired with its compiled regex.
+pub(super) struct CompiledTerm<'a> {
+    pub term: &'a Term,
+    pub regex: Regex,
+}
+
+/// Compiles every term's regex once, skipping terms whose pattern fails.
+pub(super) fn compile_terms<'a>(terms: &[&'a Term], case_sensitive: bool) -> Vec<CompiledTerm<'a>> {
+    terms
+        .iter()
+        .filter_map(|&term| {
+            build_term_regex(term, case_sensitive).map(|regex| CompiledTerm { term, regex })
+        })
+        .collect()
+}
+
 /// Builds a word-boundary regex that matches any of the term's searchable
 /// forms (full name, short form, aliases). Returns `None` if the resulting
 /// pattern fails to compile (which should never happen given that every form
 /// is regex-escaped).
 pub(super) fn build_term_regex(term: &Term, case_sensitive: bool) -> Option<Regex> {
+    #[cfg(test)]
+    COMPILE_COUNT.with(|c| c.set(c.get() + 1));
     let alternatives = term
         .searchable_forms()
         .iter()
@@ -21,6 +39,12 @@ pub(super) fn build_term_regex(term: &Term, case_sensitive: bool) -> Option<Rege
         .case_insensitive(!case_sensitive)
         .build()
         .ok()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Number of `build_term_regex` calls on this thread (tests only).
+    pub(super) static COMPILE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

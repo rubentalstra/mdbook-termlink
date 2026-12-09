@@ -4,6 +4,22 @@ use regex::{Regex, RegexBuilder};
 
 use crate::glossary::Term;
 
+/// A glossary term paired with its compiled regex.
+pub(super) struct CompiledTerm<'a> {
+    pub term: &'a Term,
+    pub regex: Regex,
+}
+
+/// Compiles every term's regex once, skipping terms whose pattern fails.
+pub(super) fn compile_terms<'a>(terms: &[&'a Term], case_sensitive: bool) -> Vec<CompiledTerm<'a>> {
+    terms
+        .iter()
+        .filter_map(|&term| {
+            build_term_regex(term, case_sensitive).map(|regex| CompiledTerm { term, regex })
+        })
+        .collect()
+}
+
 /// Builds a word-boundary regex that matches any of the term's searchable
 /// forms (full name, short form, aliases). Returns `None` if the resulting
 /// pattern fails to compile (which should never happen given that every form

@@ -14,6 +14,7 @@ use pulldown_cmark_to_cmark::cmark;
 use crate::config::Config;
 use crate::error::Result;
 use crate::glossary::{Glossary, Term};
+use matcher::CompiledTerm;
 
 /// Adds glossary term links to a chapter's markdown content and returns the
 /// result.
@@ -29,6 +30,7 @@ pub fn add_term_links(
     config: &Config,
 ) -> Result<String> {
     let terms: Vec<&Term> = glossary.iter().collect();
+    let terms = matcher::compile_terms(&terms, config.case_sensitive());
     let mut linked_terms: HashSet<String> = HashSet::new();
 
     // An empty `glossary_relative_path` is the orchestrator's signal that we
@@ -118,7 +120,7 @@ const fn closes_context(event: &Event<'_>, on_glossary_page: bool) -> bool {
 /// events that include glossary links.
 fn process_events<'a>(
     events: Vec<Event<'a>>,
-    terms: &[&Term],
+    terms: &[CompiledTerm],
     glossary_path: &str,
     config: &Config,
     linked_terms: &mut HashSet<String>,
@@ -169,20 +171,17 @@ fn process_events<'a>(
 /// `Event::Html` would confuse mdBook's renderer (see commit history for #4).
 fn replace_terms_to_events(
     text: &str,
-    terms: &[&Term],
+    terms: &[CompiledTerm],
     glossary_path: &str,
     config: &Config,
     linked_terms: &mut HashSet<String>,
 ) -> Vec<Event<'static>> {
     let mut matches: Vec<(usize, usize, String)> = Vec::new();
 
-    for term in terms {
+    for CompiledTerm { term, regex } in terms {
         if config.link_first_only() && linked_terms.contains(term.anchor()) {
             continue;
         }
-        let Some(regex) = matcher::build_term_regex(term, config.case_sensitive()) else {
-            continue;
-        };
         if let Some(mat) = regex.find(text) {
             let matched_text = &text[mat.start()..mat.end()];
             let html = render::render_term_html(term, matched_text, glossary_path, config);
@@ -286,7 +285,7 @@ Inline `API` should not link. Visit [the API docs](docs.html).
 
         let events = replace_terms_to_events(
             "XPT is great. XPT is used.",
-            &terms,
+            &matcher::compile_terms(&terms, false),
             "g.html",
             &config,
             &mut linked,
@@ -305,7 +304,7 @@ Inline `API` should not link. Visit [the API docs](docs.html).
 
         let events = replace_terms_to_events(
             "This is a RESTful service.",
-            &terms,
+            &matcher::compile_terms(&terms, false),
             "glossary.html",
             &default_config(),
             &mut linked,

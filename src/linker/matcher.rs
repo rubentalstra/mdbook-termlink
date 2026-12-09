@@ -9,6 +9,8 @@ use crate::glossary::Term;
 /// pattern fails to compile (which should never happen given that every form
 /// is regex-escaped).
 pub(super) fn build_term_regex(term: &Term, case_sensitive: bool) -> Option<Regex> {
+    #[cfg(test)]
+    COMPILE_COUNT.with(|c| c.set(c.get() + 1));
     let alternatives = term
         .searchable_forms()
         .iter()
@@ -21,6 +23,12 @@ pub(super) fn build_term_regex(term: &Term, case_sensitive: bool) -> Option<Rege
         .case_insensitive(!case_sensitive)
         .build()
         .ok()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Number of `build_term_regex` calls on this thread (tests only).
+    pub(super) static COMPILE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

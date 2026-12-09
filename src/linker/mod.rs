@@ -351,6 +351,23 @@ Inline `API` should not link. Visit [the API docs](docs.html).
         assert!(out.contains("[!NOTE]"), "alert marker dropped: {out}");
     }
 
+    #[test]
+    fn term_regexes_are_compiled_once_per_chapter() {
+        // Emphasis and inline code split each paragraph into several text
+        // events, giving the chapter many of them.
+        let glossary =
+            Glossary::from_terms((0..20).map(|i| Term::new(format!("Term{i}"))).collect());
+        let chapter = "Some *text* with `code` and no glossary hit.\n\n".repeat(50);
+
+        matcher::COMPILE_COUNT.with(|c| c.set(0));
+        add_term_links(&chapter, &glossary, "g.html", &default_config()).unwrap();
+
+        assert_eq!(
+            matcher::COMPILE_COUNT.with(std::cell::Cell::get),
+            glossary.len()
+        );
+    }
+
     fn events_to_string(events: &[Event]) -> String {
         events
             .iter()
